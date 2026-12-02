@@ -1,6 +1,7 @@
 import { data } from "react-router";
 import type { RenderedComment } from "~/components/comment-thread";
 import { db } from "~/db";
+import { QuestionType } from "~/db/schema";
 import { isBookmarked } from "~/lib/bookmarks.server";
 import { renderComment } from "~/lib/comment-markdown.server";
 import { renderMarkdown } from "~/lib/markdown.server";
@@ -24,6 +25,7 @@ import {
   getQuizWithQuestions,
   lessonRef,
   markLessonInProgress,
+  requireLessonId,
   type ThreadComment,
 } from "./lesson-data.server";
 
@@ -83,7 +85,7 @@ export async function loadLesson({ params, request }: LessonLoaderArgs) {
 
   const { course, person, enrolled, view, take, manage } = decisions;
   const currentUserId = person?.id ?? null;
-  const lessonId = Number(params.lessonId);
+  const lessonId = requireLessonId(params);
 
   const courseWithDetails = getCourseWithDetails(course.id);
   const lesson = getLessonById(lessonId);
@@ -193,7 +195,7 @@ export async function loadLesson({ params, request }: LessonLoaderArgs) {
     questions: Array<{
       id: number;
       questionText: string;
-      questionType: string;
+      questionType: QuestionType;
       position: number;
       options: Array<{ id: number; optionText: string }>;
     }>;

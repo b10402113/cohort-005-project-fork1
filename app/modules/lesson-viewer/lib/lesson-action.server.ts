@@ -20,6 +20,7 @@ import {
   INTENT_CAPABILITY,
   lessonRef,
   markLessonComplete,
+  requireLessonId,
 } from "./lesson-data.server";
 
 type LessonActionArgs = {
@@ -55,6 +56,13 @@ const deleteCommentSchema = z.object({
   commentId: z.coerce.number().int(),
 });
 
+const quizIdSchema = z.coerce.number().int().positive();
+
+const quizAnswerSchema = z.object({
+  questionId: z.coerce.number().int().positive(),
+  optionId: z.coerce.number().int().positive(),
+});
+
 export async function actOnLesson({ params, request }: LessonActionArgs) {
   const formData = await request.formData();
   const intent = formData.get("intent");
@@ -74,7 +82,7 @@ export async function actOnLesson({ params, request }: LessonActionArgs) {
     ref
   );
   const currentUserId = person.id;
-  const lessonId = Number(params.lessonId);
+  const lessonId = requireLessonId(params);
 
   if (
     intent === "create-comment" ||
@@ -183,15 +191,16 @@ export async function actOnLesson({ params, request }: LessonActionArgs) {
   }
 
   if (intent === "mark-complete") {
-    markLessonComplete(currentUserId, lessonId);
+    markLessonComplete(currentUserId, lessonId, new Date());
     return { success: true };
   }
 
   if (intent === "submit-quiz") {
-    const quizId = Number(formData.get("quizId"));
-    if (isNaN(quizId)) {
+    const parsedQuizId = quizIdSchema.safeParse(formData.get("quizId"));
+    if (!parsedQuizId.success) {
       throw data("Invalid quiz ID", { status: 400 });
     }
+    const quizId = parsedQuizId.data;
     // Scope the quiz to this lesson so a quiz elsewhere can't be reached by
     // posting its id to this route.
     const quiz = db.select().from(quizzes).where(eq(quizzes.id, quizId)).get();
@@ -202,12 +211,13 @@ export async function actOnLesson({ params, request }: LessonActionArgs) {
     // Collect answers: form fields named "question-{questionId}" with value = optionId
     const selectedAnswers: Record<number, number> = {};
     for (const [key, value] of formData.entries()) {
-      if (key.startsWith("question-")) {
-        const questionId = Number(key.replace("question-", ""));
-        const optionId = Number(value);
-        if (!isNaN(questionId) && !isNaN(optionId)) {
-          selectedAnswers[questionId] = optionId;
-        }
+      if (!key.startsWith("question-")) continue;
+      const answer = quizAnswerSchema.safeParse({
+        questionId: key.slice("question-".length),
+        optionId: value,
+      });
+      if (answer.success) {
+        selectedAnswers[answer.data.questionId] = answer.data.optionId;
       }
     }
 

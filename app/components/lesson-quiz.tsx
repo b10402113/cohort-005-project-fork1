@@ -3,6 +3,7 @@ import { useFetcher } from "react-router";
 import { toast } from "sonner";
 import { Button } from "~/components/ui/button";
 import { Card, CardContent } from "~/components/ui/card";
+import { QuestionType } from "~/db/schema";
 import {
   CheckCircle2,
   HelpCircle,
@@ -25,7 +26,7 @@ export function QuizSection({
     questions: Array<{
       id: number;
       questionText: string;
-      questionType: string;
+      questionType: QuestionType;
       position: number;
       options: Array<{ id: number; optionText: string }>;
     }>;

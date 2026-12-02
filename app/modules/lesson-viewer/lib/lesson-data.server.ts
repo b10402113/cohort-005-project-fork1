@@ -1,3 +1,5 @@
+import { data } from "react-router";
+import { z } from "zod";
 import { db } from "~/db";
 import {
   categories,
@@ -14,9 +16,10 @@ import {
   users,
   videoWatchEvents,
   LessonProgressStatus,
+  QuestionType,
   UserRole,
 } from "~/db/schema";
-import { and, asc, desc, eq, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, or, sql } from "drizzle-orm";
 import { markdown, type Markdown } from "~/lib/text";
 import type {
   Capability,
@@ -117,6 +120,17 @@ export function lessonRef(params: {
   return { slug: params.slug ?? "", lessonId: params.lessonId };
 }
 
+const lessonIdSchema = z.coerce.number().int().positive();
+
+/** The lesson id from the route, rejected before any query if malformed. */
+export function requireLessonId(params: { lessonId?: string }): number {
+  const parsed = lessonIdSchema.safeParse(params.lessonId);
+  if (!parsed.success) {
+    throw data("Lesson not found", { status: 404 });
+  }
+  return parsed.data;
+}
+
 /**
  * What each action intent needs: comments, Bookmarks and Notes need view;
  * progress and quizzes need take. Moderating Discussions (deleting someone
@@ -178,15 +192,20 @@ export function getLessonProgressForCourse(userId: number, courseId: number) {
     .all();
 }
 
-export function markLessonComplete(userId: number, lessonId: number) {
+export function markLessonComplete(
+  userId: number,
+  lessonId: number,
+  now: Date
+) {
   const existing = getLessonProgress(userId, lessonId);
+  const completedAt = now.toISOString();
 
   if (existing) {
     return db
       .update(lessonProgress)
       .set({
         status: LessonProgressStatus.Completed,
-        completedAt: new Date().toISOString(),
+        completedAt,
       })
       .where(eq(lessonProgress.id, existing.id))
       .returning()
@@ -199,7 +218,7 @@ export function markLessonComplete(userId: number, lessonId: number) {
       userId,
       lessonId,
       status: LessonProgressStatus.Completed,
-      completedAt: new Date().toISOString(),
+      completedAt,
     })
     .returning()
     .get();
@@ -355,6 +374,25 @@ export function getQuizByLessonId(lessonId: number) {
   return db.select().from(quizzes).where(eq(quizzes.lessonId, lessonId)).get();
 }
 
+function optionsByQuestion(questionIds: number[]) {
+  const byQuestion = new Map<number, Array<typeof quizOptions.$inferSelect>>();
+  if (questionIds.length === 0) return byQuestion;
+
+  const rows = db
+    .select()
+    .from(quizOptions)
+    .where(inArray(quizOptions.questionId, questionIds))
+    .all();
+
+  for (const option of rows) {
+    const options = byQuestion.get(option.questionId) ?? [];
+    options.push(option);
+    byQuestion.set(option.questionId, options);
+  }
+
+  return byQuestion;
+}
+
 export function getQuizWithQuestions(quizId: number) {
   const quiz = db.select().from(quizzes).where(eq(quizzes.id, quizId)).get();
   if (!quiz) return null;
@@ -366,16 +404,15 @@ export function getQuizWithQuestions(quizId: number) {
     .orderBy(quizQuestions.position)
     .all();
 
-  const questionsWithOptions = questions.map((question) => {
-    const options = db
-      .select()
-      .from(quizOptions)
-      .where(eq(quizOptions.questionId, question.id))
-      .all();
-    return { ...question, options };
-  });
+  const options = optionsByQuestion(questions.map((question) => question.id));
 
-  return { ...quiz, questions: questionsWithOptions };
+  return {
+    ...quiz,
+    questions: questions.map((question) => ({
+      ...question,
+      options: options.get(question.id) ?? [],
+    })),
+  };
 }
 
 export function getBestAttempt(userId: number, quizId: number) {
@@ -423,13 +460,13 @@ export function computeResult(
       .where(eq(quizQuestions.quizId, quizId))
       .orderBy(quizQuestions.position)
       .all();
+    const options = optionsByQuestion(questions.map((question) => question.id));
 
     let correct = 0;
     const total = questions.length;
     const questionResults: QuestionResult[] = [];
 
-    for (let i = 0; i < questions.length; i++) {
-      const q = questions[i];
+    for (const q of questions) {
       const selected = selectedAnswers[q.id];
 
       if (!selected) {
@@ -443,25 +480,13 @@ export function computeResult(
       }
 
       let correctOptionId = null;
-      if (q.questionType === "multiple_choice") {
-        const opts = db
-          .select()
-          .from(quizOptions)
-          .where(eq(quizOptions.questionId, q.id))
-          .all();
-        const correctOpt = opts.find((o) => o.isCorrect === true);
-        correctOptionId = correctOpt ? correctOpt.id : null;
-      } else if (q.questionType === "true_false") {
-        const correctOpt = db
-          .select()
-          .from(quizOptions)
-          .where(
-            and(
-              eq(quizOptions.questionId, q.id),
-              eq(quizOptions.isCorrect, true)
-            )
-          )
-          .get();
+      if (
+        q.questionType === QuestionType.MultipleChoice ||
+        q.questionType === QuestionType.TrueFalse
+      ) {
+        const correctOpt = (options.get(q.id) ?? []).find(
+          (option) => option.isCorrect === true
+        );
         correctOptionId = correctOpt ? correctOpt.id : null;
       }
 
@@ -480,28 +505,31 @@ export function computeResult(
     const passed = scoreValue > 0.7;
     const grade = calculateGrade(scoreValue);
 
-    const attempt = db
-      .insert(quizAttempts)
-      .values({
-        userId,
-        quizId,
-        score: scoreValue,
-        passed,
-      })
-      .returning()
-      .get();
+    const attempt = db.transaction((tx) => {
+      const created = tx
+        .insert(quizAttempts)
+        .values({
+          userId,
+          quizId,
+          score: scoreValue,
+          passed,
+        })
+        .returning()
+        .get();
 
-    for (const result of questionResults) {
-      if (result.selectedOptionId !== null) {
-        db.insert(quizAnswers)
+      for (const result of questionResults) {
+        if (result.selectedOptionId === null) continue;
+        tx.insert(quizAnswers)
           .values({
-            attemptId: attempt.id,
+            attemptId: created.id,
             questionId: result.questionId,
             selectedOptionId: result.selectedOptionId,
           })
           .run();
       }
-    }
+
+      return created;
+    });
 
     return {
       attemptId: attempt.id,
