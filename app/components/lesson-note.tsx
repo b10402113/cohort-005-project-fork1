@@ -28,8 +28,10 @@ export function LessonNote({ note }: { note: Note }) {
   const error = response?.ok === false ? response.error : undefined;
   const updatedAt =
     response?.ok === true ? response.note.updatedAt : note?.updatedAt;
-  const isOverLimit = body.length > MAX_NOTE_LENGTH;
-  const canSave = body.trim().length > 0 && !isOverLimit && !isSaving;
+  const trimmedLength = body.trim().length;
+  const isOverLimit = trimmedLength > MAX_NOTE_LENGTH;
+  const isDirty = body !== (note?.body ?? "");
+  const canSave = trimmedLength > 0 && !isOverLimit && !isSaving;
 
   useEffect(() => {
     setBody(note?.body ?? "");
@@ -77,13 +79,18 @@ export function LessonNote({ note }: { note: Note }) {
                 isOverLimit && "font-medium text-destructive"
               )}
             >
-              {body.length.toLocaleString("en")} /{" "}
+              {trimmedLength.toLocaleString("en")} /{" "}
               {MAX_NOTE_LENGTH.toLocaleString("en")}
             </span>
             <div className="flex flex-wrap items-center justify-end gap-3">
               {error && (
                 <span className="text-sm text-destructive" role="alert">
                   {error}
+                </span>
+              )}
+              {!error && response?.ok === true && !isDirty && (
+                <span className="text-xs font-medium text-green-600">
+                  Saved
                 </span>
               )}
               {!error && updatedAt && (
@@ -99,6 +106,16 @@ export function LessonNote({ note }: { note: Note }) {
               </Button>
             </div>
           </div>
+          {isOverLimit && (
+            <p className="text-xs text-destructive" role="alert">
+              Shorten your note by{" "}
+              {(trimmedLength - MAX_NOTE_LENGTH).toLocaleString("en")}{" "}
+              {trimmedLength - MAX_NOTE_LENGTH === 1
+                ? "character"
+                : "characters"}{" "}
+              to save it.
+            </p>
+          )}
         </fetcher.Form>
       </CardContent>
     </Card>
