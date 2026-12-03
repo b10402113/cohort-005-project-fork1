@@ -83,6 +83,7 @@ export async function actOnLesson({ params, request }: LessonActionArgs) {
   );
   const currentUserId = person.id;
   const lessonId = requireLessonId(params);
+  const now = new Date();
 
   if (
     intent === "create-comment" ||
@@ -101,7 +102,7 @@ export async function actOnLesson({ params, request }: LessonActionArgs) {
           lessonId,
           parsed.data.parentId ?? null,
           parsed.data.body,
-          new Date(),
+          now,
           await defaultNotifications()
         );
         if (!created.ok) return created;
@@ -124,7 +125,7 @@ export async function actOnLesson({ params, request }: LessonActionArgs) {
           parsed.data.commentId,
           currentUserId,
           parsed.data.body,
-          new Date()
+          now
         );
         if (!edited.ok) return edited;
         return { ok: true };
@@ -147,7 +148,7 @@ export async function actOnLesson({ params, request }: LessonActionArgs) {
         parsed.data.commentId,
         currentUserId,
         canModerate,
-        new Date(),
+        now,
         await defaultNotifications()
       );
       if (!deleted.ok) return deleted;
@@ -164,12 +165,7 @@ export async function actOnLesson({ params, request }: LessonActionArgs) {
 
   if (intent === "toggle-bookmark" || intent === "save-note") {
     if (intent === "toggle-bookmark") {
-      const bookmarked = toggleBookmark(
-        db,
-        currentUserId,
-        lessonId,
-        new Date()
-      );
+      const bookmarked = toggleBookmark(db, currentUserId, lessonId, now);
       return { ok: true, bookmarked };
     }
 
@@ -181,7 +177,7 @@ export async function actOnLesson({ params, request }: LessonActionArgs) {
       currentUserId,
       lessonId,
       parsed.data.body,
-      new Date()
+      now
     );
     if (!saved.ok) return saved;
     return {
@@ -191,7 +187,7 @@ export async function actOnLesson({ params, request }: LessonActionArgs) {
   }
 
   if (intent === "mark-complete") {
-    markLessonComplete(currentUserId, lessonId, new Date());
+    markLessonComplete(currentUserId, lessonId, now);
     return { success: true };
   }
 
