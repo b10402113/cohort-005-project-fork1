@@ -129,7 +129,6 @@
         "app/modules/instructor-analytics/lib/instructor-analytics.ts",
         "app/modules/instructor-analytics/tests/instructor-analytics.test.ts",
         "app/routes/admin.categories.tsx",
-        "app/routes/courses.$slug.lessons.$lessonId.tsx",
         "app/routes/courses.$slug.purchase.tsx",
         "app/routes/courses.$slug.tsx",
         "app/routes/courses.tsx",
@@ -149,6 +148,12 @@
       "files": [
         "app/components/comment-thread.tsx",
         "app/components/dev-ui.tsx",
+        "app/components/lesson-page.tsx",
+        "app/components/lesson-quiz.tsx",
+        "app/components/lesson-sidebar.tsx",
+        "app/modules/lesson-viewer/lib/lesson-action.server.ts",
+        "app/modules/lesson-viewer/lib/lesson-data.server.ts",
+        "app/modules/lesson-viewer/lib/lesson-loader.server.ts",
         "app/components/monaco-markdown-editor.tsx",
         "app/components/notification-feed.tsx",
         "app/components/sidebar.tsx",
@@ -167,7 +172,6 @@
         "app/routes/admin.refunds.tsx",
         "app/routes/admin.users.tsx",
         "app/routes/courses.$slug.$moduleId.tsx",
-        "app/routes/courses.$slug.lessons.$lessonId.tsx",
         "app/routes/courses.$slug.purchase.tsx",
         "app/routes/courses.$slug.tsx",
         "app/routes/courses.$slug.welcome.tsx",
@@ -205,8 +209,9 @@
         "app/lib/bookmarks.server.ts",
         "app/lib/comments.server.ts",
         "app/lib/enrollments.server.ts",
-        "app/lib/notes.server.ts",
         "app/lib/notification-preferences.server.ts",
+        "app/modules/lesson-notes/index.server.ts",
+        "app/modules/lesson-notes/lib/notes.server.ts",
         "app/lib/ppp.ts",
         "app/lib/refunds.server.ts",
         "app/lib/seat-claims.server.ts",
@@ -233,7 +238,8 @@
     },
     {
       "files": [
-        "app/routes/courses.$slug.lessons.$lessonId.tsx",
+        "app/modules/lesson-viewer/lib/lesson-action.server.ts",
+        "app/modules/lesson-viewer/lib/lesson-loader.server.ts",
         "request-logger/render.ts"
       ],
       "rules": {
