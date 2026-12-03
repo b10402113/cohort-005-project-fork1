@@ -129,7 +129,6 @@
         "app/modules/instructor-analytics/lib/instructor-analytics.ts",
         "app/modules/instructor-analytics/tests/instructor-analytics.test.ts",
         "app/routes/admin.categories.tsx",
-        "app/routes/courses.$slug.lessons.$lessonId.tsx",
         "app/routes/courses.$slug.purchase.tsx",
         "app/routes/courses.$slug.tsx",
         "app/routes/courses.tsx",
@@ -150,7 +149,6 @@
         "app/components/comment-thread.tsx",
         "app/components/dev-ui.tsx",
         "app/components/lesson-page.tsx",
-        "app/components/lesson-note.tsx",
         "app/components/lesson-quiz.tsx",
         "app/components/lesson-sidebar.tsx",
         "app/modules/lesson-viewer/lib/lesson-action.server.ts",
@@ -174,7 +172,6 @@
         "app/routes/admin.refunds.tsx",
         "app/routes/admin.users.tsx",
         "app/routes/courses.$slug.$moduleId.tsx",
-        "app/routes/courses.$slug.lessons.$lessonId.tsx",
         "app/routes/courses.$slug.purchase.tsx",
         "app/routes/courses.$slug.tsx",
         "app/routes/courses.$slug.welcome.tsx",
@@ -243,7 +240,6 @@
       "files": [
         "app/modules/lesson-viewer/lib/lesson-action.server.ts",
         "app/modules/lesson-viewer/lib/lesson-loader.server.ts",
-        "app/routes/courses.$slug.lessons.$lessonId.tsx",
         "request-logger/render.ts"
       ],
       "rules": {
